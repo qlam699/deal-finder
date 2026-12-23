@@ -43,7 +43,7 @@ Xem **[deploy/README.md](./deploy/README.md)** — VPS Webinoly + systemd. CI bu
 | Framework | Next.js 16 (App Router) |
 | UI | React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Base UI) |
 | Database | SQLite (`better-sqlite3`), file `data.db` |
-| AI | `@google/generative-ai`, `openai` SDK (Groq / Cloudflare / Qwen / OpenRouter) |
+| AI | `@google/generative-ai`, `openai` SDK (Groq / Cloudflare / Qwen / OpenRouter / DeepSeek) |
 | Scrape hỗ trợ | `cheerio` |
 | Runtime local | `npm run dev` / `npm run build` + `npm start` |
 
@@ -160,7 +160,7 @@ Seed mặc định: Điện thoại (`5010`), Laptop (`5030`), Máy tính bảng
 | Cột | Kiểu | Mô tả |
 |---|---|---|
 | `id` | INTEGER PK | |
-| `provider` | TEXT | `gemini` / `groq` / `cloudflare` / `qwen` / `openrouter` |
+| `provider` | TEXT | `gemini` / `groq` / `cloudflare` / `qwen` / `openrouter` / `deepseek` |
 | `api_key` | TEXT | Key (plain text). Cloudflare: `ACCOUNT_ID\|API_TOKEN` |
 | `label` | TEXT | Nhãn tùy chọn |
 | `priority` | INTEGER | Thứ tự chạy toàn cục (1 = trước). Kéo thả trên tab API Keys |
@@ -198,7 +198,7 @@ AI trả JSON: `average` → `market_price` (bán), `recommended_buy_price` → 
 
 **Fallback chain:** theo `priority` của từng API key (trên → dưới ở tab API Keys). Scrape thuần là bước cuối nếu mọi key active thất bại.
 
-Provider hỗ trợ: Gemini (model từ `settings.gemini_model`, mặc định `gemini-3.5-flash-lite` + `googleSearch`; chỉnh/kiểm tra trên tab API Keys), Groq (model từ `settings.groq_model`, mặc định `qwen/qwen3.8-27b`; chỉnh/kiểm tra trên tab API Keys), Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`, key `ACCOUNT_ID|API_TOKEN`), Qwen (`qwen-turbo`), OpenRouter (`openrouter/free`). Non-Gemini có scrape TGDD hỗ trợ trước khi gọi.
+Provider hỗ trợ: Gemini (model từ `settings.gemini_model`, mặc định `gemini-3.5-flash-lite` + `googleSearch`; chỉnh/kiểm tra trên tab API Keys), Groq (model từ `settings.groq_model`, mặc định `qwen/qwen3.8-27b`; chỉnh/kiểm tra trên tab API Keys), Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`, key `ACCOUNT_ID|API_TOKEN`), Qwen (`qwen-turbo`), OpenRouter (`openrouter/free`), DeepSeek (model từ `settings.deepseek_model`, mặc định `deepseek-v4.1-flash`; base URL từ `settings.deepseek_base_url`, mặc định `https://api.deepseek.com`; chỉnh/kiểm tra trên tab API Keys). Non-Gemini có scrape TGDD hỗ trợ trước khi gọi.
 
 **Công thức margin hiện dùng:**
 

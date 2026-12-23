@@ -34,6 +34,11 @@ type ApiKeysPanelProps = {
   reorderingKeys: boolean;
   geminiModel: string;
   groqModel: string;
+  deepseekModel: string;
+  draftDeepseekBaseUrl: string;
+  onDraftDeepseekBaseUrlChange: (value: string) => void;
+  draftDeepseekModel: string;
+  onDraftDeepseekModelChange: (value: string) => void;
   draftGeminiModel: string;
   onDraftGeminiModelChange: (value: string) => void;
   draftGroqModel: string;
@@ -59,6 +64,7 @@ function providerLabel(provider: string): string {
   if (provider === "cloudflare") return "Cloudflare";
   if (provider === "qwen") return "Qwen";
   if (provider === "openrouter") return "OpenRouter";
+  if (provider === "deepseek") return "DeepSeek";
   return "Gemini";
 }
 
@@ -66,11 +72,13 @@ function modelForProvider(
   provider: string,
   geminiModel: string,
   groqModel: string,
+  deepseekModel: string,
 ): string {
   if (provider === "gemini") return geminiModel || "gemini-3.5-flash-lite";
   if (provider === "groq") return groqModel || "qwen/qwen3.8-27b";
   if (provider === "qwen") return "qwen-turbo";
   if (provider === "openrouter") return "openrouter/free";
+  if (provider === "deepseek") return deepseekModel || "deepseek-v4.1-flash";
   if (provider === "cloudflare") return "@cf/meta/llama-3.1-8b-instruct-fast";
   return "—";
 }
@@ -86,6 +94,11 @@ function ApiKeysPanelInner({
   reorderingKeys,
   geminiModel,
   groqModel,
+  deepseekModel,
+  draftDeepseekBaseUrl,
+  onDraftDeepseekBaseUrlChange,
+  draftDeepseekModel,
+  onDraftDeepseekModelChange,
   draftGeminiModel,
   onDraftGeminiModelChange,
   draftGroqModel,
@@ -105,11 +118,24 @@ function ApiKeysPanelInner({
   onKeyDrop,
   onKeyDragEnd,
 }: ApiKeysPanelProps) {
-  const modelValue = newProvider === "groq" ? draftGroqModel : draftGeminiModel;
+  const modelValue =
+    newProvider === "groq"
+      ? draftGroqModel
+      : newProvider === "deepseek"
+        ? draftDeepseekModel
+        : draftGeminiModel;
   const onModelChange =
-    newProvider === "groq" ? onDraftGroqModelChange : onDraftGeminiModelChange;
+    newProvider === "groq"
+      ? onDraftGroqModelChange
+      : newProvider === "deepseek"
+        ? onDraftDeepseekModelChange
+        : onDraftGeminiModelChange;
   const modelPlaceholder =
-    newProvider === "groq" ? "qwen/qwen3.8-27b" : "gemini-3.5-flash-lite";
+    newProvider === "groq"
+      ? "qwen/qwen3.8-27b"
+      : newProvider === "deepseek"
+        ? "deepseek-v4.1-flash"
+        : "gemini-3.5-flash-lite";
 
   const primaryDisabled = busy || !canCheck;
   const primaryLabel = (() => {
@@ -146,6 +172,7 @@ function ApiKeysPanelInner({
               <SelectItem value="cloudflare">Cloudflare Workers AI</SelectItem>
               <SelectItem value="qwen">Qwen</SelectItem>
               <SelectItem value="openrouter">OpenRouter</SelectItem>
+              <SelectItem value="deepseek">DeepSeek</SelectItem>
             </SelectContent>
           </Select>
           <Input
@@ -166,6 +193,16 @@ function ApiKeysPanelInner({
               onChange={(e) => onModelChange(e.target.value)}
               placeholder={modelPlaceholder}
               className="min-w-[12rem] flex-[1.2] font-mono text-sm"
+              disabled={busy}
+            />
+          )}
+          {newProvider === "deepseek" && (
+            <Input
+              name="base_url"
+              value={draftDeepseekBaseUrl}
+              onChange={(e) => onDraftDeepseekBaseUrlChange(e.target.value)}
+              placeholder="Base URL (https://api.deepseek.com)"
+              className="min-w-[14rem] flex-[1.2] font-mono text-sm"
               disabled={busy}
             />
           )}
@@ -237,9 +274,9 @@ function ApiKeysPanelInner({
                 </TableCell>
                 <TableCell
                   className="max-w-[14rem] truncate font-mono text-sm"
-                  title={modelForProvider(k.provider, geminiModel, groqModel)}
+                  title={modelForProvider(k.provider, geminiModel, groqModel, deepseekModel)}
                 >
-                  {modelForProvider(k.provider, geminiModel, groqModel)}
+                  {modelForProvider(k.provider, geminiModel, groqModel, deepseekModel)}
                 </TableCell>
                 <TableCell className="font-mono text-sm">{k.api_key}</TableCell>
                 <TableCell>{k.label || "—"}</TableCell>

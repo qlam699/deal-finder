@@ -5,9 +5,11 @@ import type { ApiKey } from "@/lib/dashboard/types";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b";
+const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4.1-flash";
+const DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com";
 
 function needsModelCheck(provider: string): boolean {
-  return provider === "gemini" || provider === "groq";
+  return provider === "gemini" || provider === "groq" || provider === "deepseek";
 }
 
 export function useApiKeys() {
@@ -19,6 +21,10 @@ export function useApiKeys() {
   const [reorderingKeys, setReorderingKeys] = useState(false);
   const [geminiModel, setGeminiModelState] = useState(DEFAULT_GEMINI_MODEL);
   const [groqModel, setGroqModelState] = useState(DEFAULT_GROQ_MODEL);
+  const [deepseekModel, setDeepseekModelState] = useState(DEFAULT_DEEPSEEK_MODEL);
+  const [draftDeepseekModel, setDraftDeepseekModelState] = useState(DEFAULT_DEEPSEEK_MODEL);
+  const [deepseekBaseUrl, setDeepseekBaseUrlState] = useState(DEFAULT_DEEPSEEK_BASE_URL);
+  const [draftDeepseekBaseUrl, setDraftDeepseekBaseUrlState] = useState(DEFAULT_DEEPSEEK_BASE_URL);
   const [draftGeminiModel, setDraftGeminiModelState] = useState(DEFAULT_GEMINI_MODEL);
   const [draftGroqModel, setDraftGroqModelState] = useState(DEFAULT_GROQ_MODEL);
   const [checkingModel, setCheckingModel] = useState(false);
@@ -73,10 +79,32 @@ export function useApiKeys() {
     [invalidateDraft],
   );
 
+  const setDraftDeepseekModel = useCallback(
+    (value: string) => {
+      setDraftDeepseekModelState(value);
+      invalidateDraft();
+    },
+    [invalidateDraft],
+  );
+
+  const setDraftDeepseekBaseUrl = useCallback(
+    (value: string) => {
+      setDraftDeepseekBaseUrlState(value);
+      invalidateDraft();
+    },
+    [invalidateDraft],
+  );
+
   const fetchApiKeys = useCallback(async () => {
     const res = await fetch("/api/api-keys");
     const data = (await res.json()) as
-      | { keys?: ApiKey[]; geminiModel?: string; groqModel?: string }
+      | {
+          keys?: ApiKey[];
+          geminiModel?: string;
+          groqModel?: string;
+          deepseekModel?: string;
+          deepseekBaseUrl?: string;
+        }
       | ApiKey[];
     if (Array.isArray(data)) {
       setApiKeys(data);
@@ -91,10 +119,22 @@ export function useApiKeys() {
       typeof data.groqModel === "string" && data.groqModel.trim()
         ? data.groqModel.trim()
         : null;
+    const nextDeepseek =
+      typeof data.deepseekModel === "string" && data.deepseekModel.trim()
+        ? data.deepseekModel.trim()
+        : null;
+    const nextDeepseekBase =
+      typeof data.deepseekBaseUrl === "string" && data.deepseekBaseUrl.trim()
+        ? data.deepseekBaseUrl.trim()
+        : null;
     // Saved models refresh for the table; draft inputs stay editable during poll.
     if (nextGemini) setGeminiModelState(nextGemini);
     if (nextGroq) setGroqModelState(nextGroq);
+    if (nextDeepseek) setDeepseekModelState(nextDeepseek);
+    if (nextDeepseekBase) setDeepseekBaseUrlState(nextDeepseekBase);
     if (!modelsHydratedRef.current) {
+      if (nextDeepseek) setDraftDeepseekModelState(nextDeepseek);
+      if (nextDeepseekBase) setDraftDeepseekBaseUrlState(nextDeepseekBase);
       if (nextGemini) setDraftGeminiModelState(nextGemini);
       if (nextGroq) setDraftGroqModelState(nextGroq);
       modelsHydratedRef.current = true;
@@ -102,10 +142,19 @@ export function useApiKeys() {
   }, []);
 
   const currentModel =
-    newProvider === "groq" ? draftGroqModel.trim() : draftGeminiModel.trim();
+    newProvider === "groq"
+      ? draftGroqModel.trim()
+      : newProvider === "deepseek"
+        ? draftDeepseekModel.trim()
+        : draftGeminiModel.trim();
 
   const verifyAndSaveModel = useCallback(
-    async (provider: string, apiKey: string, model: string): Promise<boolean> => {
+    async (
+      provider: string,
+      apiKey: string,
+      model: string,
+      baseUrl: string,
+    ): Promise<boolean> => {
       if (!apiKey) {
         setCheckMessage({
           ok: false,
@@ -117,9 +166,14 @@ export function useApiKeys() {
         setCheckMessage({ ok: false, text: "Nhập model rồi kiểm tra trước khi Thêm." });
         return false;
       }
+      if (provider === "deepseek" && !baseUrl) {
+        setCheckMessage({ ok: false, text: "Nhập Base URL rồi kiểm tra trước khi Thêm." });
+        return false;
+      }
+      const baseUrlField = provider === "deepseek" ? { base_url: baseUrl } : {};
 
-      const checkAction = provider === "groq" ? "check-groq-model" : "check-gemini-model";
-      const saveAction = provider === "groq" ? "save-groq-model" : "save-gemini-model";
+      const checkAction = `check-${provider}-model`;
+      const saveAction = `save-${provider}-model`;
 
       setCheckingModel(true);
       setCheckMessage(null);
@@ -127,7 +181,7 @@ export function useApiKeys() {
         const res = await fetch("/api/api-keys", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: checkAction, model, api_key: apiKey }),
+          body: JSON.stringify({ action: checkAction, model, api_key: apiKey, ...baseUrlField }),
         });
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
@@ -148,16 +202,25 @@ export function useApiKeys() {
         const saveRes = await fetch("/api/api-keys", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: saveAction, model }),
+          body: JSON.stringify({ action: saveAction, model, ...baseUrlField }),
         });
         const saveData = (await saveRes.json().catch(() => null)) as {
           geminiModel?: string;
           groqModel?: string;
+          deepseekModel?: string;
+          deepseekBaseUrl?: string;
         } | null;
         if (saveRes.ok) {
           if (provider === "groq" && saveData?.groqModel) {
             setGroqModelState(saveData.groqModel);
             setDraftGroqModelState(saveData.groqModel);
+          } else if (provider === "deepseek" && saveData?.deepseekModel) {
+            setDeepseekModelState(saveData.deepseekModel);
+            setDraftDeepseekModelState(saveData.deepseekModel);
+            if (saveData.deepseekBaseUrl) {
+              setDeepseekBaseUrlState(saveData.deepseekBaseUrl);
+              setDraftDeepseekBaseUrlState(saveData.deepseekBaseUrl);
+            }
           } else if (saveData?.geminiModel) {
             setGeminiModelState(saveData.geminiModel);
             setDraftGeminiModelState(saveData.geminiModel);
@@ -183,7 +246,13 @@ export function useApiKeys() {
   );
 
   const addKey = useCallback(
-    async (provider: string, apiKey: string, label: string, model: string) => {
+    async (
+      provider: string,
+      apiKey: string,
+      label: string,
+      model: string,
+      baseUrl: string,
+    ) => {
       const res = await fetch("/api/api-keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -194,6 +263,8 @@ export function useApiKeys() {
           label: label || undefined,
           ...(provider === "gemini" && model ? { gemini_model: model } : {}),
           ...(provider === "groq" && model ? { groq_model: model } : {}),
+          ...(provider === "deepseek" && model ? { deepseek_model: model } : {}),
+          ...(provider === "deepseek" && baseUrl ? { deepseek_base_url: baseUrl } : {}),
         }),
       });
       if (!res.ok) {
@@ -210,17 +281,18 @@ export function useApiKeys() {
       const apiKey = newApiKey.trim();
       const label = newLabel.trim();
       const model = currentModel;
+      const baseUrl = draftDeepseekBaseUrl.trim();
 
       if (!newProvider || !apiKey) return;
 
       if (needsModelCheck(newProvider) && !draftVerified) {
-        await verifyAndSaveModel(newProvider, apiKey, model);
+        await verifyAndSaveModel(newProvider, apiKey, model, baseUrl);
         return;
       }
 
       setAddingKey(true);
       try {
-        await addKey(newProvider, apiKey, label, model);
+        await addKey(newProvider, apiKey, label, model, baseUrl);
         setNewApiKeyState("");
         setNewLabelState("");
         setDraftVerified(false);
@@ -244,6 +316,7 @@ export function useApiKeys() {
       newApiKey,
       newLabel,
       currentModel,
+      draftDeepseekBaseUrl,
       draftVerified,
       verifyAndSaveModel,
       addKey,
@@ -328,7 +401,11 @@ export function useApiKeys() {
   }, []);
 
   const showModelField = needsModelCheck(newProvider);
-  const canCheck = Boolean(newApiKey.trim() && (!showModelField || currentModel));
+  const canCheck = Boolean(
+    newApiKey.trim() &&
+      (!showModelField || currentModel) &&
+      (newProvider !== "deepseek" || draftDeepseekBaseUrl.trim()),
+  );
   const primaryIsAdd = !showModelField || draftVerified;
   const busy = checkingModel || addingKey;
 
@@ -344,6 +421,12 @@ export function useApiKeys() {
     reorderingKeys,
     geminiModel,
     groqModel,
+    deepseekModel,
+    deepseekBaseUrl,
+    draftDeepseekBaseUrl,
+    setDraftDeepseekBaseUrl,
+    draftDeepseekModel,
+    setDraftDeepseekModel,
     draftGeminiModel,
     setDraftGeminiModel,
     draftGroqModel,

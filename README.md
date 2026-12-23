@@ -43,7 +43,7 @@ See **[deploy/README.md](./deploy/README.md)** for VPS (Webinoly + systemd). CI 
 | Framework | Next.js 16 (App Router) |
 | UI | React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Base UI) |
 | Database | SQLite (`better-sqlite3`), file `data.db` |
-| AI | `@google/generative-ai`, `openai` SDK (Groq / Cloudflare / Qwen / OpenRouter) |
+| AI | `@google/generative-ai`, `openai` SDK (Groq / Cloudflare / Qwen / OpenRouter / DeepSeek) |
 | Assistive scrape | `cheerio` |
 | Local runtime | `npm run dev` / `npm run build` + `npm start` |
 
@@ -160,7 +160,7 @@ Default seed: Phones (`5010`), Laptops (`5030`), Tablets (`5040`).
 | Column | Type | Description |
 |---|---|---|
 | `id` | INTEGER PK | |
-| `provider` | TEXT | `gemini` / `groq` / `cloudflare` / `qwen` / `openrouter` |
+| `provider` | TEXT | `gemini` / `groq` / `cloudflare` / `qwen` / `openrouter` / `deepseek` |
 | `api_key` | TEXT | Key (plain text). Cloudflare: `ACCOUNT_ID\|API_TOKEN` |
 | `label` | TEXT | Optional label |
 | `priority` | INTEGER | Global run order (1 = first). Drag-reorder on API Keys tab |
@@ -198,7 +198,7 @@ Expected JSON: `average` → `market_price` (sell), `recommended_buy_price` → 
 
 **Fallback chain:** ordered by each API key’s `priority` (list top → bottom on the API Keys tab). Scrape-only remains the last resort after all active keys fail.
 
-Supported providers per key: Gemini (model from `settings.gemini_model`, default `gemini-3.5-flash-lite` + `googleSearch`; editable/checkable on API Keys tab), Groq (model from `settings.groq_model`, default `qwen/qwen3.8-27b`; editable/checkable on API Keys tab), Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`, key `ACCOUNT_ID|API_TOKEN`), Qwen (`qwen-turbo`), OpenRouter (`openrouter/free`). Non-Gemini calls use helper scrape first (TGDD + Hoàng Hà + tin tương tự Chợ Tốt HCM).
+Supported providers per key: Gemini (model from `settings.gemini_model`, default `gemini-3.5-flash-lite` + `googleSearch`; editable/checkable on API Keys tab), Groq (model from `settings.groq_model`, default `qwen/qwen3.8-27b`; editable/checkable on API Keys tab), Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`, key `ACCOUNT_ID|API_TOKEN`), Qwen (`qwen-turbo`), OpenRouter (`openrouter/free`), DeepSeek (model từ `settings.deepseek_model`, mặc định `deepseek-v4.1-flash`; base URL từ `settings.deepseek_base_url`, mặc định `https://api.deepseek.com`; chỉnh/kiểm tra trên tab API Keys). Non-Gemini calls use helper scrape first (TGDD + Hoàng Hà + tin tương tự Chợ Tốt HCM).
 
 **Margin formula currently used:**
 

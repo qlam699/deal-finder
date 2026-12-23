@@ -9,8 +9,13 @@ import {
   saveGeminiModel,
   getGroqModel,
   saveGroqModel,
+  getDeepSeekModel,
+  saveDeepSeekModel,
+  getDeepSeekBaseUrl,
+  saveDeepSeekBaseUrl,
+  normalizeBaseUrl,
 } from "@/lib/db";
-import { pingGeminiModel, pingGroqModel } from "@/lib/price-checker";
+import { pingGeminiModel, pingGroqModel, pingDeepSeekModel } from "@/lib/price-checker";
 
 export async function GET() {
   const keys = getApiKeys() as {
@@ -33,6 +38,8 @@ export async function GET() {
     keys: masked,
     geminiModel: getGeminiModel(),
     groqModel: getGroqModel(),
+    deepseekModel: getDeepSeekModel(),
+    deepseekBaseUrl: getDeepSeekBaseUrl(),
   });
 }
 
@@ -56,7 +63,7 @@ export async function POST(request: NextRequest) {
       }
     }
     addApiKey(body.provider, body.api_key, body.label);
-    const extra: { geminiModel?: string; groqModel?: string } = {};
+    const extra: { geminiModel?: string; groqModel?: string; deepseekModel?: string; deepseekBaseUrl?: string } = {};
     if (body.provider === "gemini") {
       const model = String(body.gemini_model || "").trim();
       if (model) {
@@ -67,6 +74,16 @@ export async function POST(request: NextRequest) {
       const model = String(body.groq_model || "").trim();
       if (model) {
         extra.groqModel = saveGroqModel(model);
+      }
+    }
+    if (body.provider === "deepseek") {
+      const model = String(body.deepseek_model || "").trim();
+      if (model) {
+        extra.deepseekModel = saveDeepSeekModel(model);
+      }
+      const baseUrl = String(body.deepseek_base_url || "").trim();
+      if (baseUrl) {
+        extra.deepseekBaseUrl = saveDeepSeekBaseUrl(baseUrl);
       }
     }
     return NextResponse.json({ success: true, ...extra });
@@ -158,6 +175,48 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "model is required" }, { status: 400 });
     }
     const result = await pingGroqModel(apiKey, model);
+    if (result.ok) {
+      return NextResponse.json({ ok: true });
+    }
+    return NextResponse.json({ ok: false, error: result.error });
+  }
+
+  if (body.action === "save-deepseek-model") {
+    const model = String(body.model || "").trim();
+    if (!model) {
+      return NextResponse.json({ error: "model is required" }, { status: 400 });
+    }
+    try {
+      const deepseekModel = saveDeepSeekModel(model);
+      const baseUrlInput = String(body.base_url || "").trim();
+      const deepseekBaseUrl = baseUrlInput ? saveDeepSeekBaseUrl(baseUrlInput) : undefined;
+      return NextResponse.json({ success: true, deepseekModel, deepseekBaseUrl });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to save DeepSeek model";
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+  }
+
+  if (body.action === "check-deepseek-model") {
+    const model = String(body.model || "").trim();
+    const apiKey = String(body.api_key || "").trim();
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "api_key is required (typed key only; no saved-key fallback)" },
+        { status: 400 },
+      );
+    }
+    if (!model) {
+      return NextResponse.json({ error: "model is required" }, { status: 400 });
+    }
+    let baseUrl: string | undefined;
+    try {
+      baseUrl = body.base_url ? normalizeBaseUrl(String(body.base_url)) : undefined;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Invalid base URL";
+      return NextResponse.json({ ok: false, error: message });
+    }
+    const result = await pingDeepSeekModel(apiKey, model, baseUrl);
     if (result.ok) {
       return NextResponse.json({ ok: true });
     }

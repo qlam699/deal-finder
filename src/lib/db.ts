@@ -132,6 +132,8 @@ export function saveScrapeSettings(input?: Partial<ScrapeSettings> | null): Scra
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b";
+export const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4.1-flash";
+export const DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com";
 
 export function getGeminiModel(): string {
   const row = getDb()
@@ -171,6 +173,61 @@ export function saveGroqModel(input: string): string {
     .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('groq_model', ?)")
     .run(model);
   return model;
+}
+
+export function getDeepSeekModel(): string {
+  const row = getDb()
+    .prepare("SELECT value FROM settings WHERE key = 'deepseek_model'")
+    .get() as { value?: string } | undefined;
+
+  const model = row?.value?.trim();
+  return model || DEFAULT_DEEPSEEK_MODEL;
+}
+
+export function saveDeepSeekModel(input: string): string {
+  const model = String(input || "").trim();
+  if (!model) {
+    throw new Error("DeepSeek model is required");
+  }
+  getDb()
+    .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('deepseek_model', ?)")
+    .run(model);
+  return model;
+}
+
+export function getDeepSeekBaseUrl(): string {
+  const row = getDb()
+    .prepare("SELECT value FROM settings WHERE key = 'deepseek_base_url'")
+    .get() as { value?: string } | undefined;
+
+  const url = row?.value?.trim();
+  return url || DEFAULT_DEEPSEEK_BASE_URL;
+}
+
+/** Normalizes (trim, strip trailing slashes) and validates an http(s) base URL. */
+export function normalizeBaseUrl(input: string): string {
+  const raw = String(input || "").trim().replace(/\/+$/, "");
+  if (!raw) {
+    throw new Error("Base URL is required");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error("Base URL không hợp lệ (cần dạng https://...)");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Base URL phải bắt đầu bằng http:// hoặc https://");
+  }
+  return raw;
+}
+
+export function saveDeepSeekBaseUrl(input: string): string {
+  const url = normalizeBaseUrl(input);
+  getDb()
+    .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('deepseek_base_url', ?)")
+    .run(url);
+  return url;
 }
 
 function initSchema() {

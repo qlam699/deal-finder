@@ -170,6 +170,11 @@ export default function Dashboard() {
               reorderingKeys={apiKeys.reorderingKeys}
               geminiModel={apiKeys.geminiModel}
               groqModel={apiKeys.groqModel}
+              deepseekModel={apiKeys.deepseekModel}
+              draftDeepseekBaseUrl={apiKeys.draftDeepseekBaseUrl}
+              onDraftDeepseekBaseUrlChange={apiKeys.setDraftDeepseekBaseUrl}
+              draftDeepseekModel={apiKeys.draftDeepseekModel}
+              onDraftDeepseekModelChange={apiKeys.setDraftDeepseekModel}
               draftGeminiModel={apiKeys.draftGeminiModel}
               onDraftGeminiModelChange={apiKeys.setDraftGeminiModel}
               draftGroqModel={apiKeys.draftGroqModel}

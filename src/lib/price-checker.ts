@@ -4,6 +4,9 @@ import * as cheerio from "cheerio";
 import {
   getGeminiModel,
   getGroqModel,
+  getDeepSeekModel,
+  getDeepSeekBaseUrl,
+  DEFAULT_DEEPSEEK_BASE_URL,
   getNextAvailableKey,
   incrementKeyUsage,
   markKeyError,
@@ -138,6 +141,31 @@ export async function pingGroqModel(
   }
 }
 
+/** Minimal DeepSeek chat call to verify an API key + model id work. */
+export async function pingDeepSeekModel(
+  apiKey: string,
+  modelName: string,
+  baseUrl: string = DEFAULT_DEEPSEEK_BASE_URL,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const name = modelName.trim();
+  if (!name) {
+    return { ok: false, error: "DeepSeek model is required" };
+  }
+  try {
+    const client = new OpenAI({ baseURL: baseUrl.trim() || DEFAULT_DEEPSEEK_BASE_URL, apiKey });
+    await client.chat.completions.create({
+      model: name,
+      messages: [{ role: "user", content: "Reply with OK" }],
+      max_tokens: 16,
+      temperature: 0,
+    });
+    return { ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: message };
+  }
+}
+
 // Provider implementations
 async function checkWithGemini(
   apiKey: string,
@@ -225,6 +253,29 @@ async function checkWithOpenRouter(
 
   const response = await client.chat.completions.create({
     model: "openrouter/free",
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.1,
+  });
+
+  return parseAIResponse(response.choices[0]?.message?.content || "", listingPrice);
+}
+
+async function checkWithDeepSeek(
+  apiKey: string,
+  sellerInfo: string,
+  listingPrice: number,
+  scrapedData?: string,
+): Promise<PriceResult | null> {
+  const modelName = getDeepSeekModel();
+  const baseUrl = getDeepSeekBaseUrl();
+  console.log(`[PRICE] Trying provider=deepseek model=${modelName} baseUrl=${baseUrl}`);
+  const client = new OpenAI({ baseURL: baseUrl, apiKey });
+  const prompt = scrapedData
+    ? `Dựa vào dữ liệu sau từ các trang bán hàng:\n${scrapedData}\n\n${PRICE_PROMPT(sellerInfo, listingPrice)}`
+    : PRICE_PROMPT(sellerInfo, listingPrice);
+
+  const response = await client.chat.completions.create({
+    model: modelName,
     messages: [{ role: "user", content: prompt }],
     temperature: 0.1,
   });
@@ -550,6 +601,9 @@ export async function checkPrice(
           break;
         case "openrouter":
           result = await checkWithOpenRouter(key.api_key, sellerInfo, productPrice, scrapedData);
+          break;
+        case "deepseek":
+          result = await checkWithDeepSeek(key.api_key, sellerInfo, productPrice, scrapedData);
           break;
         default:
           console.warn(`[PRICE] Unknown provider=${provider} key_id=${key.id}`);

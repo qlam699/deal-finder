@@ -16,6 +16,8 @@
 - Framework: Next.js 16 (App Router)
 - Language: TypeScript
 - UI libraries: React 19, Tailwind CSS 4, shadcn/ui (Base UI), lucide-react
+- Design system: `DESIGN_SYSTEM.md` — intended warm parchment / forest-green (BacPQ-derived) tokens, Fraunces + IBM Plex Sans; bridge onto shadcn CSS vars
+- Live CSS note: `src/app/globals.css` may still use default shadcn oklch neutrals until remapped; prefer `DESIGN_SYSTEM.md` as the target look for new UI
 - State management: Client component local state in `dashboard.tsx` (no global store)
 - Build tool: Next.js / npm
 - Testing: None automated yet (noted as suggested next step in README)
@@ -41,11 +43,13 @@
 ## 3. Repository Structure
 
 ```text
+DESIGN_SYSTEM.md             # Agent-facing UI tokens / parchment look (target)
 src/
   app/
     page.tsx                 # Server entry
     client-page.tsx          # dynamic(..., { ssr: false }) dashboard
     layout.tsx               # Root layout + metadata
+    globals.css              # Tailwind 4 + shadcn tokens (live CSS)
     api/
       scrape/route.ts        # Start scrape/pricing job
       products/route.ts      # List / trash / soft-hard delete
@@ -91,7 +95,7 @@ Include:
 - Application layers: UI → API routes → lib services → SQLite
 - Service boundaries: scrape, price check, publish/discard, category/key CRUD, cron
 - Shared modules: `src/lib/db.ts` is the shared persistence layer
-- External integrations: Chợ Tốt public gateway; Gemini / Groq / Cloudflare / Qwen / OpenRouter; assistive scrape (cheerio) for non-Gemini providers
+- External integrations: Chợ Tốt public gateway; Gemini / Groq / Cloudflare / Qwen / OpenRouter / DeepSeek; assistive scrape (cheerio) for non-Gemini providers
 - Background jobs: in-memory job flags + optional `setInterval` cron; job status also persisted to `settings.job_status`
 - Authentication and authorization: none (open local/VPS app)
 
@@ -210,7 +214,7 @@ File: `data.db` (auto-created). Timestamps use `datetime('now', 'localtime')`; U
 ### `api_keys`
 
 - `provider`, `api_key` (plain text), `label`, `priority`, usage/error/status fields
-- Providers: `gemini` / `groq` / `cloudflare` / `qwen` / `openrouter`
+- Providers: `gemini` / `groq` / `cloudflare` / `qwen` / `openrouter` / `deepseek`
 - Cloudflare key format: `ACCOUNT_ID|API_TOKEN`
 
 ### `settings`
@@ -323,6 +327,7 @@ Document confirmed:
 - Coding conventions: TypeScript App Router; `@/` path alias to `src/`
 - Naming rules: route folders match resource names; lib modules are kebab-case files
 - Architectural boundaries: UI must not open SQLite directly; go through API → `db.ts`
+- UI / design: follow `DESIGN_SYSTEM.md` (parchment tokens, Fraunces + IBM Plex Sans, forest-green primary); prefer shadcn primitives in `src/components/ui/*` + Tailwind token bridge over one-off palettes
 - Security requirements: no auth yet; treat VPS as trusted single-operator; do not log raw API keys
 - Compatibility requirements: Next.js 16 APIs may differ from older training data — check `node_modules/next/dist/docs/` / `AGENTS.md`
 - Performance constraints: default scrape/price batch size 5; cron not durable
@@ -442,3 +447,4 @@ Document confirmed:
 | 2026-09-22 | Products list/card views | Implementation | `product-card-view.tsx`, `dashboard.tsx` |
 | 2026-09-22 | Dashboard refactor hooks/panels | Implementation + tsc | `src/hooks/*`, `src/components/dashboard/*` |
 | 2026-09-23 | Skip keywords scrape filter | Implementation + tsc | `db.ts`, `scraper.ts`, `scrape-header.tsx` |
+| 2026-11-28 | Design system doc (parchment target) | Attachment + `globals.css` / UI inspection | `DESIGN_SYSTEM.md`, `src/app/globals.css` |
